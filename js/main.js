@@ -15,11 +15,10 @@ const SPRITES = {
 };
 const sprites = {};
 
-// Піднято верхній край спрайтів вище лінії плечей (зелених точок)
 const SPRITE_FIT = {
-  tee:    { w: 1.75, h: 1.25, y: -0.58 },
-  hoodie: { w: 1.95, h: 1.45, y: -0.72 },
-  vest:   { w: 1.65, h: 1.22, y: -0.56 }
+  tee:    { w: 1.65, h: 1.18, y: -0.14 },
+  hoodie: { w: 1.85, h: 1.32, y: -0.18 },
+  vest:   { w: 1.58, h: 1.15, y: -0.12 }
 };
 
 let currentItem = "tee";
@@ -84,12 +83,12 @@ document.querySelectorAll(".item-btn").forEach((btn) => {
 });
 
 document.getElementById("reset-btn").addEventListener("click", () => {
-  document.getElementById("scale").value = "1.20";
-  document.getElementById("offset").value = "0.06";
+  document.getElementById("scale").value = "1.15";
+  document.getElementById("offset").value = "0.22";
   document.getElementById("rotation").value = "0";
   document.getElementById("zoom").value = "1.00";
   document.getElementById("color").value = "#2563eb";
-  document.getElementById("auto-tilt").checked = false;
+  document.getElementById("auto-tilt").checked = true;
   panX = 0;
   panY = 0;
   smoothLeft = null;
@@ -188,7 +187,7 @@ function drawSprite(sprite, x, y, w, h, color) {
   ctx.globalCompositeOperation = "source-over";
   ctx.drawImage(sprite, x, y, w, h);
   ctx.globalCompositeOperation = "multiply";
-  ctx.globalAlpha = 0.65;
+  ctx.globalAlpha = 0.55;
   ctx.drawImage(tintCanvas, x, y, w, h);
   ctx.restore();
 }
@@ -251,29 +250,18 @@ function drawGarment(landmarks, rect) {
       shoulderW = dist;
       if (checked("auto-tilt")) autoAngle = Math.max(-0.5, Math.min(0.5, Math.atan2(dy, dx)));
     }
-
-    if (checked("show-points")) {
-      ctx.save();
-      ctx.fillStyle = "#22c55e";
-      for (const pt of [smoothLeft, smoothRight]) {
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
   }
 
   const fit = SPRITE_FIT[currentItem] || SPRITE_FIT.tee;
   const w = shoulderW * val("scale");
   const h = w * (currentItem === "hoodie" ? 1.18 : 1.02);
-  const yShift = canvas.height * (val("offset") * 0.45) + h * fit.y;
+  const yShift = canvas.height * (val("offset") * 0.35) + h * fit.y;
   const color = document.getElementById("color").value;
 
   ctx.save();
   ctx.translate(cx, cy + yShift);
   ctx.rotate(autoAngle + (val("rotation") * Math.PI) / 180);
-  ctx.globalAlpha = 0.96;
+  ctx.globalAlpha = 0.62;
 
   const sprite = sprites[currentItem];
   if (sprite) {
@@ -281,10 +269,21 @@ function drawGarment(landmarks, rect) {
     const drawH = h * fit.h;
     drawSprite(sprite, -drawW / 2, 0, drawW, drawH, color);
   } else {
-    ctx.globalAlpha = 0.62;
+    ctx.globalAlpha = 0.45;
     drawVector(w, h, color);
   }
   ctx.restore();
+
+  if (checked("show-points") && smoothLeft && smoothRight) {
+    ctx.save();
+    ctx.fillStyle = "#22c55e";
+    for (const pt of [smoothLeft, smoothRight]) {
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 
 function renderFrame() {
