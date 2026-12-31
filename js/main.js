@@ -1,52 +1,52 @@
-import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0";
+import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0"; // Імпортуємо детектор пози та завантажувач WASM MediaPipe 1.5.0
 
-const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d");
-const video = document.getElementById("video");
-const statusEl = document.getElementById("status");
+const canvas = document.getElementById("canvas"); // Полотно для виведення фото/відео та одягу
+const ctx = canvas.getContext("2d"); // 2D-контекст малювання
+const video = document.getElementById("video"); // Елемент відеопотоку з камери
+const statusEl = document.getElementById("status"); // Рядок статусу для користувача
 
-const tintCanvas = document.createElement("canvas");
-const tintCtx = tintCanvas.getContext("2d");
+const tintCanvas = document.createElement("canvas"); // Прихований буфер для тонування спрайтів
+const tintCtx = tintCanvas.getContext("2d"); // 2D-контекст буфера тонування
 
-const SPRITES = {
+const SPRITES = { // Шляхи до PNG-спрайтів одягу
   tee: "./assets/tee.png",
   hoodie: "./assets/hoodie.png",
   vest: "./assets/vest.png"
 };
-const sprites = {};
+const sprites = {}; // Кеш завантажених зображень
 
-const SPRITE_FIT = {
-  tee:    { w: 1.65, h: 1.18, y: -0.14 },
+const SPRITE_FIT = { // Коефіцієнти ширини, висоти та вертикального якоря під кожну річ
+  tee: { w: 1.65, h: 1.18, y: -0.14 },
   hoodie: { w: 1.85, h: 1.32, y: -0.18 },
-  vest:   { w: 1.58, h: 1.15, y: -0.12 }
+  vest: { w: 1.58, h: 1.15, y: -0.12 }
 };
 
-let currentItem = "tee";
-let sourceImg = null;
-let cameraActive = false;
-let rafId = null;
-let landmarker = null;
-let lastLandmarks = null;
-let smoothLeft = null;
-let smoothRight = null;
+let currentItem = "tee"; // Активний елемент одягу
+let sourceImg = null; // Завантажене фото
+let cameraActive = false; // Чи увімкнена камера
+let rafId = null; // ID кадру requestAnimationFrame
+let landmarker = null; // Екземпляр PoseLandmarker
+let lastLandmarks = null; // Останні ключові точки пози
+let smoothLeft = null; // Згладжене ліве плече (landmark 11)
+let smoothRight = null; // Згладжене праве плече (landmark 12)
 
-let panX = 0;
-let panY = 0;
-let isPanning = false;
-let lastX = 0;
-let lastY = 0;
+let panX = 0; // Зсув полотна по X
+let panY = 0; // Зсув полотна по Y
+let isPanning = false; // Чи триває перетягування
+let lastX = 0; // Попередня координата X курсора
+let lastY = 0; // Попередня координата Y курсора
 
-const val = (id) => parseFloat(document.getElementById(id).value);
-const checked = (id) => document.getElementById(id).checked;
+const val = (id) => parseFloat(document.getElementById(id).value); // Числове значення повзунка
+const checked = (id) => document.getElementById(id).checked; // Стан чекбокса
 
-function syncLabels() {
+function syncLabels() { // Оновлює підписи значень біля повзунків
   document.getElementById("v-scale").textContent = val("scale").toFixed(2);
   document.getElementById("v-offset").textContent = val("offset").toFixed(2);
   document.getElementById("v-rotation").textContent = `${parseInt(document.getElementById("rotation").value, 10)}°`;
   document.getElementById("v-zoom").textContent = `${val("zoom").toFixed(2)}x`;
 }
 
-function loadSprites() {
+function loadSprites() { // Завантажує спрайти та перемальовує кадр після готовності
   for (const [key, src] of Object.entries(SPRITES)) {
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -61,19 +61,19 @@ function loadSprites() {
   }
 }
 
-["scale", "offset", "rotation", "zoom"].forEach((id) => {
+["scale", "offset", "rotation", "zoom"].forEach((id) => { // Реакція на рух повзунків
   document.getElementById(id).addEventListener("input", () => {
     syncLabels();
     renderFrame();
   });
 });
 
-["color", "auto-tilt", "show-points"].forEach((id) => {
+["color", "auto-tilt", "show-points"].forEach((id) => { // Реакція на зміну кольору та прапорців
   document.getElementById(id).addEventListener("input", renderFrame);
   document.getElementById(id).addEventListener("change", renderFrame);
 });
 
-document.querySelectorAll(".item-btn").forEach((btn) => {
+document.querySelectorAll(".item-btn").forEach((btn) => { // Перемикання типу одягу
   btn.addEventListener("click", () => {
     document.querySelectorAll(".item-btn").forEach((b) => (b.className = "item-btn secondary"));
     btn.className = "item-btn active";
@@ -82,22 +82,20 @@ document.querySelectorAll(".item-btn").forEach((btn) => {
   });
 });
 
-document.getElementById("reset-btn").addEventListener("click", () => {
+document.getElementById("reset-btn").addEventListener("click", () => { // Скидання налаштувань і згладжування
   document.getElementById("scale").value = "1.15";
   document.getElementById("offset").value = "0.22";
   document.getElementById("rotation").value = "0";
   document.getElementById("zoom").value = "1.00";
   document.getElementById("color").value = "#2563eb";
   document.getElementById("auto-tilt").checked = true;
-  panX = 0;
-  panY = 0;
-  smoothLeft = null;
-  smoothRight = null;
+  panX = panY = 0;
+  smoothLeft = smoothRight = null;
   syncLabels();
   renderFrame();
 });
 
-canvas.addEventListener("wheel", (e) => {
+canvas.addEventListener("wheel", (e) => { // Масштабування коліщатком миші
   e.preventDefault();
   const zoomEl = document.getElementById("zoom");
   const next = Math.min(3.5, Math.max(1.0, +(val("zoom") + (e.deltaY < 0 ? 0.15 : -0.15)).toFixed(2)));
@@ -107,7 +105,7 @@ canvas.addEventListener("wheel", (e) => {
   renderFrame();
 }, { passive: false });
 
-canvas.addEventListener("pointerdown", (e) => {
+canvas.addEventListener("pointerdown", (e) => { // Початок перетягування полотна
   isPanning = true;
   lastX = e.clientX;
   lastY = e.clientY;
@@ -115,7 +113,7 @@ canvas.addEventListener("pointerdown", (e) => {
   canvas.setPointerCapture(e.pointerId);
 });
 
-canvas.addEventListener("pointermove", (e) => {
+canvas.addEventListener("pointermove", (e) => { // Переміщення полотна в координатах canvas
   if (!isPanning) return;
   const rect = canvas.getBoundingClientRect();
   panX += (e.clientX - lastX) * (canvas.width / (rect.width || 1));
@@ -125,7 +123,7 @@ canvas.addEventListener("pointermove", (e) => {
   renderFrame();
 });
 
-function stopPan(e) {
+function stopPan(e) { // Завершення перетягування
   if (!isPanning) return;
   isPanning = false;
   canvas.classList.remove("dragging");
@@ -134,7 +132,7 @@ function stopPan(e) {
 canvas.addEventListener("pointerup", stopPan);
 canvas.addEventListener("pointercancel", stopPan);
 
-async function initPose() {
+async function initPose() { // Ініціалізує MediaPipe PoseLandmarker 1.5.0
   try {
     statusEl.textContent = "Ініціалізація MediaPipe PoseLandmarker (1.5.0)...";
     const vision = await FilesetResolver.forVisionTasks(
@@ -155,19 +153,19 @@ async function initPose() {
   }
 }
 
-function smooth(prev, next, alpha = 0.35) {
+function smooth(prev, next, alpha = 0.35) { // Експоненційне згладжування точок плечей
   if (!next) return prev;
   if (!prev) return { x: next.x, y: next.y };
   return { x: prev.x + (next.x - prev.x) * alpha, y: prev.y + (next.y - prev.y) * alpha };
 }
 
-function fitRect(w, h) {
+function fitRect(w, h) { // Вписує медіа в canvas без спотворення пропорцій
   if (!w || !h) return { x: 0, y: 0, w: canvas.width, h: canvas.height };
   const s = Math.min(canvas.width / w, canvas.height / h);
   return { x: (canvas.width - w * s) / 2, y: (canvas.height - h * s) / 2, w: w * s, h: h * s };
 }
 
-function drawSprite(sprite, x, y, w, h, color) {
+function drawSprite(sprite, x, y, w, h, color) { // Малює спрайт і тонує його через multiply зі збереженням фактури
   const tw = Math.max(1, Math.round(w));
   const th = Math.max(1, Math.round(h));
   if (tintCanvas.width !== tw || tintCanvas.height !== th) {
@@ -184,7 +182,6 @@ function drawSprite(sprite, x, y, w, h, color) {
   tintCtx.globalAlpha = 1;
 
   ctx.save();
-  ctx.globalCompositeOperation = "source-over";
   ctx.drawImage(sprite, x, y, w, h);
   ctx.globalCompositeOperation = "multiply";
   ctx.globalAlpha = 0.55;
@@ -192,7 +189,7 @@ function drawSprite(sprite, x, y, w, h, color) {
   ctx.restore();
 }
 
-function drawVector(w, h, color) {
+function drawVector(w, h, color) { // Векторний запасний контур, якщо PNG не завантажився
   ctx.fillStyle = color;
   ctx.strokeStyle = "rgba(15, 23, 42, 0.75)";
   ctx.lineWidth = 2;
@@ -222,7 +219,7 @@ function drawVector(w, h, color) {
   ctx.stroke();
 }
 
-function drawGarment(landmarks, rect) {
+function drawGarment(landmarks, rect) { // Позиціонує та малює одяг і маркери плечей
   let cx = canvas.width * 0.5;
   let cy = canvas.height * 0.52;
   let shoulderW = canvas.width * 0.34;
@@ -274,7 +271,7 @@ function drawGarment(landmarks, rect) {
   }
   ctx.restore();
 
-  if (checked("show-points") && smoothLeft && smoothRight) {
+  if (checked("show-points") && smoothLeft && smoothRight) { // Маркери плечей поверх одягу
     ctx.save();
     ctx.fillStyle = "#22c55e";
     for (const pt of [smoothLeft, smoothRight]) {
@@ -286,7 +283,7 @@ function drawGarment(landmarks, rect) {
   }
 }
 
-function renderFrame() {
+function renderFrame() { // Рендерить фон, фото/відео та одяг
   const zoom = val("zoom");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -315,14 +312,14 @@ function renderFrame() {
   ctx.restore();
 }
 
-function stopCamera() {
+function stopCamera() { // Зупиняє камеру та цикл кадрів
   cameraActive = false;
   if (rafId) cancelAnimationFrame(rafId);
   rafId = null;
   (video.srcObject?.getTracks() || []).forEach((t) => t.stop());
 }
 
-document.getElementById("file-input").addEventListener("change", (e) => {
+document.getElementById("file-input").addEventListener("change", (e) => { // Завантаження фото та детекція пози
   const file = e.target.files?.[0];
   if (!file) return;
   stopCamera();
@@ -348,7 +345,7 @@ document.getElementById("file-input").addEventListener("change", (e) => {
   img.src = url;
 });
 
-document.getElementById("cam-btn").addEventListener("click", async () => {
+document.getElementById("cam-btn").addEventListener("click", async () => { // Увімкнення/вимкнення камери
   if (!cameraActive) {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
@@ -370,7 +367,7 @@ document.getElementById("cam-btn").addEventListener("click", async () => {
   }
 });
 
-async function loopCamera() {
+async function loopCamera() { // Цикл розпізнавання пози на відеопотоці
   if (!cameraActive) return;
   if (video.readyState >= 2) {
     canvas.width = 640;
