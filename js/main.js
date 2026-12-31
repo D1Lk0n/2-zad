@@ -142,45 +142,24 @@ function stopPan(e) {
 canvas.addEventListener("pointerup", stopPan);
 canvas.addEventListener("pointercancel", stopPan);
 
-async function createLandmarkerFromVersion(version) {
-  const vision = await FilesetResolver.forVisionTasks(
-    `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${version}/wasm`
-  );
-  return PoseLandmarker.createFromOptions(vision, {
-    baseOptions: {
-      modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-      delegate: "GPU"
-    },
-    runningMode: "IMAGE",
-    numPoses: 1
-  });
-}
-
 async function initPose() {
   try {
     statusEl.textContent = "Ініціалізація MediaPipe PoseLandmarker (1.5.0)...";
-    landmarker = await createLandmarkerFromVersion("1.5.0");
+    const vision = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm"
+    );
+    landmarker = await PoseLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+        delegate: "GPU"
+      },
+      runningMode: "IMAGE",
+      numPoses: 1
+    });
     statusEl.textContent = "Модель готова (1.5.0). Завантажте фото або увімкніть камеру.";
-  } catch (primaryErr) {
-    console.warn("Fallback to @mediapipe/tasks-vision@0.10.14:", primaryErr);
-    try {
-      const fallbackMod = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14");
-      const vision = await fallbackMod.FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-      );
-      landmarker = await fallbackMod.PoseLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-          delegate: "GPU"
-        },
-        runningMode: "IMAGE",
-        numPoses: 1
-      });
-      statusEl.textContent = "Модель готова (0.10.14 fallback). Завантажте фото або увімкніть камеру.";
-    } catch (err) {
-      console.error(err);
-      statusEl.textContent = "MediaPipe не завантажився — доступне ручне накладання на полотні.";
-    }
+  } catch (err) {
+    console.error(err);
+    statusEl.textContent = "Помилка завантаження MediaPipe 1.5.0 — доступне ручне накладання на полотні.";
   }
 }
 
