@@ -15,10 +15,10 @@ const SPRITES = { // Шляхи до PNG-спрайтів одягу
 };
 const sprites = {}; // Кеш завантажених зображень
 
-const SPRITE_FIT = { // Худі лишаємо як є, футболку та жилет піднімаємо ще вище
-  tee:    { w: 1.68, h: 1.22, y: -0.82 },
-  hoodie: { w: 1.85, h: 1.32, y: -0.18 },
-  vest:   { w: 1.62, h: 1.20, y: -0.74 }
+const SPRITE_FIT = { // Базова геометрія спрайтів із нульовим вертикальним зміщенням
+  tee:    { w: 1.68, h: 1.22, y: 0 },
+  hoodie: { w: 1.85, h: 1.32, y: 0 },
+  vest:   { w: 1.62, h: 1.20, y: 0 }
 };
 
 let currentItem = "tee"; // Активний елемент одягу
@@ -84,7 +84,7 @@ document.querySelectorAll(".item-btn").forEach((btn) => { // Перемикан�
 
 document.getElementById("reset-btn").addEventListener("click", () => { // Скидання налаштувань і згладжування
   document.getElementById("scale").value = "1.15";
-  document.getElementById("offset").value = "0.22";
+  document.getElementById("offset").value = "0.00";
   document.getElementById("rotation").value = "0";
   document.getElementById("zoom").value = "1.00";
   document.getElementById("color").value = "#2563eb";
