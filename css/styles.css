@@ -1,81 +1,121 @@
-body {
-  font-family: system-ui, -apple-system, sans-serif;
-  background: #f4f6f9;
-  margin: 0;
-  padding: 24px 16px;
-  display: flex;
-  justify-content: center;
+body { /* Базові стилі сторінки */
+  font-family: system-ui, -apple-system, sans-serif; /* Системний шрифт для швидкого рендеру */
+  background: #f4f6f9; /* Світло-сірий фон сторінки */
+  margin: 0; /* Прибираємо стандартні зовнішні відступи */
+  padding: 24px 16px; /* Внутрішні відступи від країв вікна */
+  display: flex; /* Flex-контейнер для центрування */
+  justify-content: center; /* Центруємо картку застосунку по горизонталі */
 }
-.app {
-  background: #fff;
-  border-radius: 14px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
-  max-width: 900px;
-  width: 100%;
-  padding: 24px;
+
+.app { /* Основна картка інтерфейсу */
+  background: #fff; /* Білий фон картки */
+  border-radius: 14px; /* Заокруглені кути */
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08); /* М'яка тінь */
+  max-width: 900px; /* Обмеження ширини на великих екранах */
+  width: 100%; /* Адаптивна ширина */
+  padding: 24px; /* Внутрішній відступ картки */
 }
-h1 { margin: 0 0 16px; font-size: 1.4rem; color: #111827; }
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 16px;
-  align-items: center;
+
+h1 { /* Заголовок застосунку */
+  margin: 0 0 16px; /* Відступ знизу до панелі кнопок */
+  font-size: 1.4rem; /* Розмір заголовка */
+  color: #111827; /* Темний графітовий колір тексту */
 }
-button, .file-btn {
-  border: none;
-  border-radius: 8px;
-  padding: 10px 14px;
-  font-size: 0.92rem;
-  font-weight: 600;
-  cursor: pointer;
-  background: #2563eb;
-  color: #fff;
+
+.controls { /* Панель кнопок керування */
+  display: flex; /* Гнучке розташування елементів */
+  flex-wrap: wrap; /* Перенесення на новий рядок при вузькому екрані */
+  gap: 10px; /* Проміжок між кнопками */
+  margin-bottom: 16px; /* Відступ до блоку повзунків */
+  align-items: center; /* Вирівнювання по вертикальному центру */
 }
-button.secondary { background: #e5e7eb; color: #111827; }
-button.active { background: #1d4ed8; outline: 2px solid #93c5fd; }
-.file-btn { position: relative; overflow: hidden; background: #0f766e; }
-.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.sliders {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
-  background: #f9fafb;
-  padding: 12px;
-  border-radius: 10px;
-  align-items: center;
+
+button, .file-btn { /* Спільний стиль для кнопок і кнопки завантаження файлу */
+  border: none; /* Без стандартної рамки */
+  border-radius: 8px; /* Заокруглені кути */
+  padding: 10px 14px; /* Комфортна площа натискання */
+  font-size: 0.92rem; /* Розмір тексту кнопки */
+  font-weight: 600; /* Напівжирне накреслення */
+  cursor: pointer; /* Курсор руки при наведенні */
+  background: #2563eb; /* Основний синій колір */
+  color: #fff; /* Білий текст */
 }
-.sliders label {
-  display: flex;
-  flex-direction: column;
-  font-size: 0.85rem;
-  color: #374151;
-  gap: 4px;
+
+button.secondary { /* Другорядна кнопка (наприклад, неактивний вибір одягу) */
+  background: #e5e7eb; /* Світло-сірий фон */
+  color: #111827; /* Темний текст */
 }
-.sliders label.check {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
+
+button.active { /* Активний стан обраної кнопки одягу */
+  background: #1d4ed8; /* Насиченіший синій */
+  outline: 2px solid #93c5fd; /* Підсвічування контуру */
 }
-.stage {
-  position: relative;
-  width: 100%;
-  max-height: 540px;
-  background: #111827;
-  border-radius: 12px;
-  overflow: hidden;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  touch-action: none;
+
+.file-btn { /* Обгортка для кастомної кнопки вибору фото */
+  position: relative; /* Потрібно для позиціювання прихованого input */
+  overflow: hidden; /* Обрізаємо вихід input за межі кнопки */
+  background: #0f766e; /* Бірюзовий акцент */
 }
-canvas {
-  max-width: 100%;
-  max-height: 540px;
-  display: block;
-  cursor: grab;
+
+.file-btn input { /* Прихований input[type="file"] поверх кнопки */
+  position: absolute; /* Розтягуємо на всю кнопку */
+  inset: 0; /* top/right/bottom/left: 0 */
+  opacity: 0; /* Робимо невидимим */
+  cursor: pointer; /* Курсор руки */
 }
-canvas.dragging { cursor: grabbing; }
-.status { margin-top: 12px; font-size: 0.9rem; color: #4b5563; }
+
+.sliders { /* Сітка повзунків, кольору та чекбоксів */
+  display: grid; /* Grid-розкладка */
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); /* Автоматична адаптація колонок */
+  gap: 12px; /* Відступи між елементами сітки */
+  margin-bottom: 16px; /* Відступ до сцени з полотном */
+  background: #f9fafb; /* Світлий фон панелі налаштувань */
+  padding: 12px; /* Внутрішні відступи */
+  border-radius: 10px; /* Заокруглені кути */
+  align-items: center; /* Вирівнювання комірок по центру */
+}
+
+.sliders label { /* Підпис і поле керування в сітці */
+  display: flex; /* Вертикальний стек: текст + повзунок */
+  flex-direction: column; /* Напрямок зверху вниз */
+  font-size: 0.85rem; /* Дрібний акуратний шрифт */
+  color: #374151; /* Сірий текст */
+  gap: 4px; /* Відстань між підписом і контролом */
+}
+
+.sliders label.check { /* Модифікатор для рядків із чекбоксами */
+  flex-direction: row; /* Чекбокс і текст в один рядок */
+  align-items: center; /* Вирівнювання по центру */
+  gap: 8px; /* Відстань між прапорцем і підписом */
+  margin-top: 12px; /* Додатковий відступ зверху */
+}
+
+.stage { /* Контейнер сцени для canvas */
+  position: relative; /* Базова точка позиціювання */
+  width: 100%; /* Повна ширина картки */
+  max-height: 540px; /* Обмеження висоти сцени */
+  background: #111827; /* Темний фон під кадром */
+  border-radius: 12px; /* Заокруглені кути */
+  overflow: hidden; /* Ховаємо зайве при масштабуванні */
+  display: flex; /* Центрування полотна */
+  justify-content: center; /* По горизонталі */
+  align-items: center; /* По вертикалі */
+  touch-action: none; /* Вимикаємо стандартні жести прокрутки/зуму на тач-екранах */
+}
+
+canvas { /* Полотно рендерингу фото/відео та одягу */
+  max-width: 100%; /* Не виходить за ширину сцени */
+  max-height: 540px; /* Не виходить за висоту сцени */
+  display: block; /* Прибираємо зайвий нижній зазор inline-елемента */
+  cursor: grab; /* Курсор захоплення для перетягування */
+}
+
+canvas.dragging { /* Курсор під час активного перетягування */
+  cursor: grabbing;
+}
+
+.status { /* Рядок статусу під сценою */
+  margin-top: 12px; /* Відступ від полотна */
+  font-size: 0.9rem; /* Розмір тексту статусу */
+  color: #4b5563; /* Приглушений сірий колір */
+}
