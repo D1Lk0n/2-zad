@@ -1,13 +1,25 @@
-import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+import { PoseLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0";
 
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 const video = document.getElementById("video");
 const statusEl = document.getElementById("status");
 
+const tintCanvas = document.createElement("canvas");
+const tintCtx = tintCanvas.getContext("2d");
+
+const GARMENT_SPRITES = {
+  tee: "./assets/tee.png",
+  hoodie: "./assets/hoodie.png",
+  vest: "./assets/vest.png"
+};
+const loadedSprites = {};
+
 let currentItem = "tee";
 let sourceImg = null;
+let lastObjectUrl = null;
 let cameraActive = false;
+let cameraRafId = null;
 let landmarker = null;
 let lastLandmarks = null;
 let smoothLeft = null;
@@ -32,6 +44,21 @@ function syncLabels() {
   document.getElementById("v-offset").textContent = getOffset().toFixed(2);
   document.getElementById("v-rotation").textContent = `${parseInt(document.getElementById("rotation").value, 10)}°`;
   document.getElementById("v-zoom").textContent = `${getZoom().toFixed(2)}x`;
+}
+
+function preloadSprites() {
+  Object.entries(GARMENT_SPRITES).forEach(([key, src]) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      loadedSprites[key] = img;
+      renderFrame();
+    };
+    img.onerror = () => {
+      loadedSprites[key] = null;
+    };
+    img.src = src;
+  });
 }
 
 ["scale", "offset", "rotation", "zoom"].forEach(id => {
@@ -115,24 +142,45 @@ function stopPan(e) {
 canvas.addEventListener("pointerup", stopPan);
 canvas.addEventListener("pointercancel", stopPan);
 
+async function createLandmarkerFromVersion(version) {
+  const vision = await FilesetResolver.forVisionTasks(
+    `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${version}/wasm`
+  );
+  return PoseLandmarker.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+      delegate: "GPU"
+    },
+    runningMode: "IMAGE",
+    numPoses: 1
+  });
+}
+
 async function initPose() {
   try {
-    statusEl.textContent = "Ініціалізація MediaPipe PoseLandmarker...";
-    const vision = await FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-    );
-    landmarker = await PoseLandmarker.createFromOptions(vision, {
-      baseOptions: {
-        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-        delegate: "GPU"
-      },
-      runningMode: "IMAGE",
-      numPoses: 1
-    });
-    statusEl.textContent = "Модель готова. Завантажте фото або увімкніть камеру.";
-  } catch (err) {
-    console.error(err);
-    statusEl.textContent = "MediaPipe не завантажився — доступне ручне накладання на полотні.";
+    statusEl.textContent = "Ініціалізація MediaPipe PoseLandmarker (1.5.0)...";
+    landmarker = await createLandmarkerFromVersion("1.5.0");
+    statusEl.textContent = "Модель готова (1.5.0). Завантажте фото або увімкніть камеру.";
+  } catch (primaryErr) {
+    console.warn("Fallback to @mediapipe/tasks-vision@0.10.14:", primaryErr);
+    try {
+      const fallbackMod = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14");
+      const vision = await fallbackMod.FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
+      landmarker = await fallbackMod.PoseLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+          delegate: "GPU"
+        },
+        runningMode: "IMAGE",
+        numPoses: 1
+      });
+      statusEl.textContent = "Модель готова (0.10.14 fallback). Завантажте фото або увімкніть камеру.";
+    } catch (err) {
+      console.error(err);
+      statusEl.textContent = "MediaPipe не завантажився — доступне ручне накладання на полотні.";
+    }
   }
 }
 
@@ -143,6 +191,58 @@ function smoothPoint(prev, next, alpha = 0.35) {
     x: prev.x + (next.x - prev.x) * alpha,
     y: prev.y + (next.y - prev.y) * alpha
   };
+}
+
+function drawTintedSprite(sprite, x, y, w, h, color) {
+  const targetW = Math.max(1, Math.round(w));
+  const targetH = Math.max(1, Math.round(h));
+  if (tintCanvas.width !== targetW || tintCanvas.height !== targetH) {
+    tintCanvas.width = targetW;
+    tintCanvas.height = targetH;
+  }
+  tintCtx.clearRect(0, 0, targetW, targetH);
+  tintCtx.globalCompositeOperation = "source-over";
+  tintCtx.drawImage(sprite, 0, 0, targetW, targetH);
+  tintCtx.globalCompositeOperation = "source-in";
+  tintCtx.fillStyle = color;
+  tintCtx.fillRect(0, 0, targetW, targetH);
+
+  ctx.drawImage(sprite, x, y, w, h);
+  ctx.save();
+  ctx.globalAlpha = 0.45;
+  ctx.drawImage(tintCanvas, x, y, w, h);
+  ctx.restore();
+}
+
+function drawVectorGarment(w, h, color) {
+  ctx.fillStyle = color;
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.75)";
+  ctx.lineWidth = 2;
+
+  ctx.beginPath();
+  if (currentItem === "tee") {
+    ctx.moveTo(-w * 0.5, 0);
+    ctx.lineTo(-w * 0.74, h * 0.20);
+    ctx.lineTo(-w * 0.60, h * 0.34);
+    ctx.lineTo(-w * 0.46, h * 0.24);
+    ctx.lineTo(-w * 0.46, h * 0.92);
+    ctx.lineTo(w * 0.46, h * 0.92);
+    ctx.lineTo(w * 0.46, h * 0.24);
+    ctx.lineTo(w * 0.60, h * 0.34);
+    ctx.lineTo(w * 0.74, h * 0.20);
+    ctx.lineTo(w * 0.5, 0);
+    ctx.lineTo(w * 0.18, 0);
+    ctx.quadraticCurveTo(0, h * 0.18, -w * 0.18, 0);
+    ctx.closePath();
+  } else if (currentItem === "hoodie") {
+    ctx.roundRect(-w * 0.52, 0, w * 1.04, h, 24);
+  } else {
+    ctx.roundRect(-w * 0.48, 0, w * 0.26, h * 0.85, 10);
+    ctx.roundRect(w * 0.22, 0, w * 0.26, h * 0.85, 10);
+    ctx.roundRect(-w * 0.50, 0, w * 1.0, h * 0.18, 12);
+  }
+  ctx.fill();
+  ctx.stroke();
 }
 
 function drawGarment(landmarks) {
@@ -194,39 +294,23 @@ function drawGarment(landmarks) {
   const h = w * (currentItem === "hoodie" ? 1.15 : 0.95);
   const yShift = canvas.height * (getOffset() * 0.45);
   const totalAngle = autoAngle + getRotationRad();
+  const color = getColor();
 
   ctx.save();
   ctx.translate(cx, cy + yShift);
   ctx.rotate(totalAngle);
-  ctx.globalAlpha = 0.62;
-  ctx.fillStyle = getColor();
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.75)";
-  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.85;
 
-  ctx.beginPath();
-  if (currentItem === "tee") {
-    ctx.moveTo(-w * 0.5, 0);
-    ctx.lineTo(-w * 0.74, h * 0.20);
-    ctx.lineTo(-w * 0.60, h * 0.34);
-    ctx.lineTo(-w * 0.46, h * 0.24);
-    ctx.lineTo(-w * 0.46, h * 0.92);
-    ctx.lineTo(w * 0.46, h * 0.92);
-    ctx.lineTo(w * 0.46, h * 0.24);
-    ctx.lineTo(w * 0.60, h * 0.34);
-    ctx.lineTo(w * 0.74, h * 0.20);
-    ctx.lineTo(w * 0.5, 0);
-    ctx.lineTo(w * 0.18, 0);
-    ctx.quadraticCurveTo(0, h * 0.18, -w * 0.18, 0);
-    ctx.closePath();
-  } else if (currentItem === "hoodie") {
-    ctx.roundRect(-w * 0.52, 0, w * 1.04, h, 24);
+  const sprite = loadedSprites[currentItem];
+  if (sprite) {
+    const drawW = w * 1.32;
+    const drawH = h * 1.08;
+    drawTintedSprite(sprite, -drawW / 2, -h * 0.08, drawW, drawH, color);
   } else {
-    ctx.roundRect(-w * 0.48, 0, w * 0.26, h * 0.85, 10);
-    ctx.roundRect(w * 0.22, 0, w * 0.26, h * 0.85, 10);
-    ctx.roundRect(-w * 0.50, 0, w * 1.0, h * 0.18, 12);
+    ctx.globalAlpha = 0.62;
+    drawVectorGarment(w, h, color);
   }
-  ctx.fill();
-  ctx.stroke();
+
   ctx.restore();
 }
 
@@ -260,10 +344,20 @@ document.getElementById("file-input").addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   cameraActive = false;
+  if (cameraRafId) {
+    cancelAnimationFrame(cameraRafId);
+    cameraRafId = null;
+  }
   smoothLeft = null;
   smoothRight = null;
   panX = 0;
   panY = 0;
+
+  if (lastObjectUrl) {
+    URL.revokeObjectURL(lastObjectUrl);
+  }
+  const objectUrl = URL.createObjectURL(file);
+  lastObjectUrl = objectUrl;
 
   const img = new Image();
   img.onload = async () => {
@@ -283,7 +377,7 @@ document.getElementById("file-input").addEventListener("change", async (e) => {
     }
     renderFrame();
   };
-  img.src = URL.createObjectURL(file);
+  img.src = objectUrl;
 });
 
 document.getElementById("cam-btn").addEventListener("click", async () => {
@@ -306,6 +400,10 @@ document.getElementById("cam-btn").addEventListener("click", async () => {
     }
   } else {
     cameraActive = false;
+    if (cameraRafId) {
+      cancelAnimationFrame(cameraRafId);
+      cameraRafId = null;
+    }
     const tracks = video.srcObject?.getTracks() || [];
     tracks.forEach(t => t.stop());
     statusEl.textContent = "Камеру вимкнено.";
@@ -323,9 +421,10 @@ async function loopCamera() {
     }
     renderFrame();
   }
-  requestAnimationFrame(loopCamera);
+  cameraRafId = requestAnimationFrame(loopCamera);
 }
 
+preloadSprites();
 syncLabels();
 initPose();
 renderFrame();
