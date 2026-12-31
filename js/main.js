@@ -15,6 +15,12 @@ const SPRITES = {
 };
 const sprites = {};
 
+const SPRITE_FIT = {
+  tee:    { w: 1.55, h: 1.15, y: -0.24 },
+  hoodie: { w: 1.75, h: 1.35, y: -0.34 },
+  vest:   { w: 1.45, h: 1.12, y: -0.22 }
+};
+
 let currentItem = "tee";
 let sourceImg = null;
 let cameraActive = false;
@@ -171,13 +177,17 @@ function drawSprite(sprite, x, y, w, h, color) {
   tintCtx.clearRect(0, 0, tw, th);
   tintCtx.globalCompositeOperation = "source-over";
   tintCtx.drawImage(sprite, 0, 0, tw, th);
-  tintCtx.globalCompositeOperation = "source-in";
+  tintCtx.globalCompositeOperation = "source-atop";
   tintCtx.fillStyle = color;
+  tintCtx.globalAlpha = 0.35;
   tintCtx.fillRect(0, 0, tw, th);
+  tintCtx.globalAlpha = 1;
 
-  ctx.drawImage(sprite, x, y, w, h);
   ctx.save();
-  ctx.globalAlpha = 0.45;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.drawImage(sprite, x, y, w, h);
+  ctx.globalCompositeOperation = "multiply";
+  ctx.globalAlpha = 0.65;
   ctx.drawImage(tintCanvas, x, y, w, h);
   ctx.restore();
 }
@@ -253,20 +263,21 @@ function drawGarment(landmarks, rect) {
     }
   }
 
+  const fit = SPRITE_FIT[currentItem] || SPRITE_FIT.tee;
   const w = shoulderW * val("scale");
-  const h = w * (currentItem === "hoodie" ? 1.25 : 1.05);
-  const yShift = canvas.height * (val("offset") * 0.45) - h * 0.22;
+  const h = w * (currentItem === "hoodie" ? 1.18 : 1.02);
+  const yShift = canvas.height * (val("offset") * 0.45) + h * fit.y;
   const color = document.getElementById("color").value;
 
   ctx.save();
   ctx.translate(cx, cy + yShift);
   ctx.rotate(autoAngle + (val("rotation") * Math.PI) / 180);
-  ctx.globalAlpha = 0.85;
+  ctx.globalAlpha = 0.96;
 
   const sprite = sprites[currentItem];
   if (sprite) {
-    const drawW = w * 1.65;
-    const drawH = h * 1.25;
+    const drawW = w * fit.w;
+    const drawH = h * fit.h;
     drawSprite(sprite, -drawW / 2, 0, drawW, drawH, color);
   } else {
     ctx.globalAlpha = 0.62;
