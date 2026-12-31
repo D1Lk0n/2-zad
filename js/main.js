@@ -8,18 +8,17 @@ const statusEl = document.getElementById("status");
 const tintCanvas = document.createElement("canvas");
 const tintCtx = tintCanvas.getContext("2d");
 
-const GARMENT_SPRITES = {
+const SPRITES = {
   tee: "./assets/tee.png",
   hoodie: "./assets/hoodie.png",
   vest: "./assets/vest.png"
 };
-const loadedSprites = {};
+const sprites = {};
 
 let currentItem = "tee";
 let sourceImg = null;
-let lastObjectUrl = null;
 let cameraActive = false;
-let cameraRafId = null;
+let rafId = null;
 let landmarker = null;
 let lastLandmarks = null;
 let smoothLeft = null;
@@ -28,54 +27,49 @@ let smoothRight = null;
 let panX = 0;
 let panY = 0;
 let isPanning = false;
-let lastPointerX = 0;
-let lastPointerY = 0;
+let lastX = 0;
+let lastY = 0;
 
-const getScale = () => parseFloat(document.getElementById("scale").value);
-const getOffset = () => parseFloat(document.getElementById("offset").value);
-const getRotationRad = () => (parseFloat(document.getElementById("rotation").value) * Math.PI) / 180;
-const getZoom = () => parseFloat(document.getElementById("zoom").value);
-const getColor = () => document.getElementById("color").value;
-const getAutoTilt = () => document.getElementById("auto-tilt").checked;
-const showPoints = () => document.getElementById("show-points").checked;
+const val = (id) => parseFloat(document.getElementById(id).value);
+const checked = (id) => document.getElementById(id).checked;
 
 function syncLabels() {
-  document.getElementById("v-scale").textContent = getScale().toFixed(2);
-  document.getElementById("v-offset").textContent = getOffset().toFixed(2);
+  document.getElementById("v-scale").textContent = val("scale").toFixed(2);
+  document.getElementById("v-offset").textContent = val("offset").toFixed(2);
   document.getElementById("v-rotation").textContent = `${parseInt(document.getElementById("rotation").value, 10)}°`;
-  document.getElementById("v-zoom").textContent = `${getZoom().toFixed(2)}x`;
+  document.getElementById("v-zoom").textContent = `${val("zoom").toFixed(2)}x`;
 }
 
-function preloadSprites() {
-  Object.entries(GARMENT_SPRITES).forEach(([key, src]) => {
+function loadSprites() {
+  for (const [key, src] of Object.entries(SPRITES)) {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
-      loadedSprites[key] = img;
+      sprites[key] = img;
       renderFrame();
     };
     img.onerror = () => {
-      loadedSprites[key] = null;
+      sprites[key] = null;
     };
     img.src = src;
-  });
+  }
 }
 
-["scale", "offset", "rotation", "zoom"].forEach(id => {
+["scale", "offset", "rotation", "zoom"].forEach((id) => {
   document.getElementById(id).addEventListener("input", () => {
     syncLabels();
     renderFrame();
   });
 });
 
-["color", "auto-tilt", "show-points"].forEach(id => {
+["color", "auto-tilt", "show-points"].forEach((id) => {
   document.getElementById(id).addEventListener("input", renderFrame);
   document.getElementById(id).addEventListener("change", renderFrame);
 });
 
-document.querySelectorAll(".item-btn").forEach(btn => {
+document.querySelectorAll(".item-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".item-btn").forEach(b => (b.className = "item-btn secondary"));
+    document.querySelectorAll(".item-btn").forEach((b) => (b.className = "item-btn secondary"));
     btn.className = "item-btn active";
     currentItem = btn.dataset.item;
     renderFrame();
@@ -99,22 +93,18 @@ document.getElementById("reset-btn").addEventListener("click", () => {
 
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
-  const zoomInput = document.getElementById("zoom");
-  const delta = e.deltaY < 0 ? 0.15 : -0.15;
-  const next = Math.min(3.5, Math.max(1.0, +(getZoom() + delta).toFixed(2)));
-  zoomInput.value = next.toFixed(2);
-  if (next === 1.0) {
-    panX = 0;
-    panY = 0;
-  }
+  const zoomEl = document.getElementById("zoom");
+  const next = Math.min(3.5, Math.max(1.0, +(val("zoom") + (e.deltaY < 0 ? 0.15 : -0.15)).toFixed(2)));
+  zoomEl.value = next.toFixed(2);
+  if (next === 1.0) panX = panY = 0;
   syncLabels();
   renderFrame();
 }, { passive: false });
 
 canvas.addEventListener("pointerdown", (e) => {
   isPanning = true;
-  lastPointerX = e.clientX;
-  lastPointerY = e.clientY;
+  lastX = e.clientX;
+  lastY = e.clientY;
   canvas.classList.add("dragging");
   canvas.setPointerCapture(e.pointerId);
 });
@@ -122,12 +112,10 @@ canvas.addEventListener("pointerdown", (e) => {
 canvas.addEventListener("pointermove", (e) => {
   if (!isPanning) return;
   const rect = canvas.getBoundingClientRect();
-  const ratioX = canvas.width / (rect.width || 1);
-  const ratioY = canvas.height / (rect.height || 1);
-  panX += (e.clientX - lastPointerX) * ratioX;
-  panY += (e.clientY - lastPointerY) * ratioY;
-  lastPointerX = e.clientX;
-  lastPointerY = e.clientY;
+  panX += (e.clientX - lastX) * (canvas.width / (rect.width || 1));
+  panY += (e.clientY - lastY) * (canvas.height / (rect.height || 1));
+  lastX = e.clientX;
+  lastY = e.clientY;
   renderFrame();
 });
 
@@ -135,9 +123,7 @@ function stopPan(e) {
   if (!isPanning) return;
   isPanning = false;
   canvas.classList.remove("dragging");
-  if (e && canvas.hasPointerCapture(e.pointerId)) {
-    canvas.releasePointerCapture(e.pointerId);
-  }
+  if (e && canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
 }
 canvas.addEventListener("pointerup", stopPan);
 canvas.addEventListener("pointercancel", stopPan);
@@ -159,47 +145,35 @@ async function initPose() {
     statusEl.textContent = "Модель готова (1.5.0). Завантажте фото або увімкніть камеру.";
   } catch (err) {
     console.error(err);
-    statusEl.textContent = "Помилка завантаження MediaPipe 1.5.0 — доступне ручне накладання на полотні.";
+    statusEl.textContent = "Помилка завантаження MediaPipe 1.5.0.";
   }
 }
 
-function smoothPoint(prev, next, alpha = 0.35) {
+function smooth(prev, next, alpha = 0.35) {
   if (!next) return prev;
   if (!prev) return { x: next.x, y: next.y };
-  return {
-    x: prev.x + (next.x - prev.x) * alpha,
-    y: prev.y + (next.y - prev.y) * alpha
-  };
+  return { x: prev.x + (next.x - prev.x) * alpha, y: prev.y + (next.y - prev.y) * alpha };
 }
 
-function getFittedMediaRect(mediaW, mediaH) {
-  if (!mediaW || !mediaH) {
-    return { x: 0, y: 0, w: canvas.width, h: canvas.height };
-  }
-  const scale = Math.min(canvas.width / mediaW, canvas.height / mediaH);
-  const w = mediaW * scale;
-  const h = mediaH * scale;
-  return {
-    x: (canvas.width - w) / 2,
-    y: (canvas.height - h) / 2,
-    w,
-    h
-  };
+function fitRect(w, h) {
+  if (!w || !h) return { x: 0, y: 0, w: canvas.width, h: canvas.height };
+  const s = Math.min(canvas.width / w, canvas.height / h);
+  return { x: (canvas.width - w * s) / 2, y: (canvas.height - h * s) / 2, w: w * s, h: h * s };
 }
 
-function drawTintedSprite(sprite, x, y, w, h, color) {
-  const targetW = Math.max(1, Math.round(w));
-  const targetH = Math.max(1, Math.round(h));
-  if (tintCanvas.width !== targetW || tintCanvas.height !== targetH) {
-    tintCanvas.width = targetW;
-    tintCanvas.height = targetH;
+function drawSprite(sprite, x, y, w, h, color) {
+  const tw = Math.max(1, Math.round(w));
+  const th = Math.max(1, Math.round(h));
+  if (tintCanvas.width !== tw || tintCanvas.height !== th) {
+    tintCanvas.width = tw;
+    tintCanvas.height = th;
   }
-  tintCtx.clearRect(0, 0, targetW, targetH);
+  tintCtx.clearRect(0, 0, tw, th);
   tintCtx.globalCompositeOperation = "source-over";
-  tintCtx.drawImage(sprite, 0, 0, targetW, targetH);
+  tintCtx.drawImage(sprite, 0, 0, tw, th);
   tintCtx.globalCompositeOperation = "source-in";
   tintCtx.fillStyle = color;
-  tintCtx.fillRect(0, 0, targetW, targetH);
+  tintCtx.fillRect(0, 0, tw, th);
 
   ctx.drawImage(sprite, x, y, w, h);
   ctx.save();
@@ -208,11 +182,10 @@ function drawTintedSprite(sprite, x, y, w, h, color) {
   ctx.restore();
 }
 
-function drawVectorGarment(w, h, color) {
+function drawVector(w, h, color) {
   ctx.fillStyle = color;
   ctx.strokeStyle = "rgba(15, 23, 42, 0.75)";
   ctx.lineWidth = 2;
-
   ctx.beginPath();
   if (currentItem === "tee") {
     ctx.moveTo(-w * 0.5, 0);
@@ -239,77 +212,71 @@ function drawVectorGarment(w, h, color) {
   ctx.stroke();
 }
 
-function drawGarment(landmarks, mediaRect) {
+function drawGarment(landmarks, rect) {
   let cx = canvas.width * 0.5;
   let cy = canvas.height * 0.52;
-  let shoulderWidth = canvas.width * 0.34;
+  let shoulderW = canvas.width * 0.34;
   let autoAngle = 0;
 
   const ls = landmarks?.[11];
   const rs = landmarks?.[12];
-  const visOk = ls && rs && (ls.visibility ?? 1) > 0.45 && (rs.visibility ?? 1) > 0.45;
-
-  if (visOk) {
-    const lxRaw = mediaRect.x + (cameraActive ? 1 - ls.x : ls.x) * mediaRect.w;
-    const lyRaw = mediaRect.y + ls.y * mediaRect.h;
-    const rxRaw = mediaRect.x + (cameraActive ? 1 - rs.x : rs.x) * mediaRect.w;
-    const ryRaw = mediaRect.y + rs.y * mediaRect.h;
-
-    smoothLeft = smoothPoint(smoothLeft, { x: lxRaw, y: lyRaw });
-    smoothRight = smoothPoint(smoothRight, { x: rxRaw, y: ryRaw });
+  if (ls && rs && (ls.visibility ?? 1) > 0.45 && (rs.visibility ?? 1) > 0.45) {
+    smoothLeft = smooth(smoothLeft, {
+      x: rect.x + (cameraActive ? 1 - ls.x : ls.x) * rect.w,
+      y: rect.y + ls.y * rect.h
+    });
+    smoothRight = smooth(smoothRight, {
+      x: rect.x + (cameraActive ? 1 - rs.x : rs.x) * rect.w,
+      y: rect.y + rs.y * rect.h
+    });
 
     const dx = smoothRight.x - smoothLeft.x;
     const dy = smoothRight.y - smoothLeft.y;
     const dist = Math.hypot(dx, dy);
 
-    if (dist > mediaRect.w * 0.08 && dist < mediaRect.w * 0.95) {
+    if (dist > rect.w * 0.08 && dist < rect.w * 0.95) {
       cx = (smoothLeft.x + smoothRight.x) / 2;
       cy = (smoothLeft.y + smoothRight.y) / 2;
-      shoulderWidth = dist;
-      if (getAutoTilt()) {
-        autoAngle = Math.max(-0.5, Math.min(0.5, Math.atan2(dy, dx)));
-      }
+      shoulderW = dist;
+      if (checked("auto-tilt")) autoAngle = Math.max(-0.5, Math.min(0.5, Math.atan2(dy, dx)));
     }
 
-    if (showPoints()) {
+    if (checked("show-points")) {
       ctx.save();
       ctx.fillStyle = "#22c55e";
-      [smoothLeft, smoothRight].forEach(pt => {
+      for (const pt of [smoothLeft, smoothRight]) {
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
         ctx.fill();
-      });
+      }
       ctx.restore();
     }
   }
 
-  const scale = getScale();
-  const w = shoulderWidth * scale;
+  const w = shoulderW * val("scale");
   const h = w * (currentItem === "hoodie" ? 1.25 : 1.05);
-  const yShift = canvas.height * (getOffset() * 0.45) - h * 0.22;
-  const totalAngle = autoAngle + getRotationRad();
-  const color = getColor();
+  const yShift = canvas.height * (val("offset") * 0.45) - h * 0.22;
+  const color = document.getElementById("color").value;
 
   ctx.save();
   ctx.translate(cx, cy + yShift);
-  ctx.rotate(totalAngle);
+  ctx.rotate(autoAngle + (val("rotation") * Math.PI) / 180);
   ctx.globalAlpha = 0.85;
 
-  const sprite = loadedSprites[currentItem];
+  const sprite = sprites[currentItem];
   if (sprite) {
     const drawW = w * 1.65;
     const drawH = h * 1.25;
-    drawTintedSprite(sprite, -drawW / 2, 0, drawW, drawH, color);
+    drawSprite(sprite, -drawW / 2, 0, drawW, drawH, color);
   } else {
     ctx.globalAlpha = 0.62;
-    drawVectorGarment(w, h, color);
+    drawVector(w, h, color);
   }
-
   ctx.restore();
 }
 
 function renderFrame() {
-  const zoom = getZoom();
+  const zoom = val("zoom");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   ctx.save();
@@ -320,45 +287,41 @@ function renderFrame() {
   ctx.fillStyle = "#1f2937";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  let mediaRect = { x: 0, y: 0, w: canvas.width, h: canvas.height };
-
+  let rect = { x: 0, y: 0, w: canvas.width, h: canvas.height };
   if (cameraActive && video.readyState >= 2) {
-    mediaRect = getFittedMediaRect(video.videoWidth, video.videoHeight);
+    rect = fitRect(video.videoWidth, video.videoHeight);
     ctx.save();
-    ctx.translate(mediaRect.x + mediaRect.w, mediaRect.y);
+    ctx.translate(rect.x + rect.w, rect.y);
     ctx.scale(-1, 1);
-    ctx.drawImage(video, 0, 0, mediaRect.w, mediaRect.h);
+    ctx.drawImage(video, 0, 0, rect.w, rect.h);
     ctx.restore();
   } else if (sourceImg) {
-    mediaRect = getFittedMediaRect(sourceImg.naturalWidth || sourceImg.width, sourceImg.naturalHeight || sourceImg.height);
-    ctx.drawImage(sourceImg, mediaRect.x, mediaRect.y, mediaRect.w, mediaRect.h);
+    rect = fitRect(sourceImg.naturalWidth || sourceImg.width, sourceImg.naturalHeight || sourceImg.height);
+    ctx.drawImage(sourceImg, rect.x, rect.y, rect.w, rect.h);
   }
 
-  drawGarment(lastLandmarks, mediaRect);
+  drawGarment(lastLandmarks, rect);
   ctx.restore();
 }
 
-document.getElementById("file-input").addEventListener("change", async (e) => {
+function stopCamera() {
+  cameraActive = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = null;
+  (video.srcObject?.getTracks() || []).forEach((t) => t.stop());
+}
+
+document.getElementById("file-input").addEventListener("change", (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
-  cameraActive = false;
-  if (cameraRafId) {
-    cancelAnimationFrame(cameraRafId);
-    cameraRafId = null;
-  }
-  smoothLeft = null;
-  smoothRight = null;
-  panX = 0;
-  panY = 0;
+  stopCamera();
+  smoothLeft = smoothRight = null;
+  panX = panY = 0;
 
-  if (lastObjectUrl) {
-    URL.revokeObjectURL(lastObjectUrl);
-  }
-  const objectUrl = URL.createObjectURL(file);
-  lastObjectUrl = objectUrl;
-
+  const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = async () => {
+    URL.revokeObjectURL(url);
     const ratio = Math.min(640 / img.width, 480 / img.height, 1);
     canvas.width = Math.round(img.width * ratio);
     canvas.height = Math.round(img.height * ratio);
@@ -367,15 +330,11 @@ document.getElementById("file-input").addEventListener("change", async (e) => {
 
     if (landmarker) {
       await landmarker.setOptions({ runningMode: "IMAGE" });
-      const res = landmarker.detect(img);
-      lastLandmarks = res.landmarks?.[0] || null;
-      statusEl.textContent = lastLandmarks
-        ? "Позу розпізнано — увімкніть «Автонахил по плечах» або підлаштуйте поворот і зум вручну."
-        : "Плечі не знайдено — використайте повзунки та перетягування для ручної примірки.";
+      lastLandmarks = landmarker.detect(img).landmarks?.[0] || null;
     }
     renderFrame();
   };
-  img.src = objectUrl;
+  img.src = url;
 });
 
 document.getElementById("cam-btn").addEventListener("click", async () => {
@@ -386,24 +345,16 @@ document.getElementById("cam-btn").addEventListener("click", async () => {
       await video.play();
       cameraActive = true;
       sourceImg = null;
-      smoothLeft = null;
-      smoothRight = null;
-      panX = 0;
-      panY = 0;
+      smoothLeft = smoothRight = null;
+      panX = panY = 0;
       if (landmarker) await landmarker.setOptions({ runningMode: "VIDEO" });
       statusEl.textContent = "Камера активна.";
       loopCamera();
-    } catch (err) {
+    } catch {
       statusEl.textContent = "Не вдалося отримати доступ до камери.";
     }
   } else {
-    cameraActive = false;
-    if (cameraRafId) {
-      cancelAnimationFrame(cameraRafId);
-      cameraRafId = null;
-    }
-    const tracks = video.srcObject?.getTracks() || [];
-    tracks.forEach(t => t.stop());
+    stopCamera();
     statusEl.textContent = "Камеру вимкнено.";
   }
 });
@@ -413,16 +364,13 @@ async function loopCamera() {
   if (video.readyState >= 2) {
     canvas.width = 640;
     canvas.height = 480;
-    if (landmarker) {
-      const res = landmarker.detectForVideo(video, performance.now());
-      lastLandmarks = res.landmarks?.[0] || null;
-    }
+    if (landmarker) lastLandmarks = landmarker.detectForVideo(video, performance.now()).landmarks?.[0] || null;
     renderFrame();
   }
-  cameraRafId = requestAnimationFrame(loopCamera);
+  rafId = requestAnimationFrame(loopCamera);
 }
 
-preloadSprites();
+loadSprites();
 syncLabels();
 initPose();
 renderFrame();
