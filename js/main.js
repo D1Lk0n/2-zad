@@ -15,10 +15,11 @@ const SPRITES = {
 };
 const sprites = {};
 
+// Піднято верхній край спрайтів вище лінії плечей (зелених точок)
 const SPRITE_FIT = {
-  tee:    { w: 1.55, h: 1.15, y: -0.24 },
-  hoodie: { w: 1.75, h: 1.35, y: -0.34 },
-  vest:   { w: 1.45, h: 1.12, y: -0.22 }
+  tee:    { w: 1.75, h: 1.25, y: -0.58 },
+  hoodie: { w: 1.95, h: 1.45, y: -0.72 },
+  vest:   { w: 1.65, h: 1.22, y: -0.56 }
 };
 
 let currentItem = "tee";
