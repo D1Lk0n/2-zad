@@ -249,10 +249,10 @@ function drawGarment(landmarks, rect) { // Позиціонує та малює 
     }
   }
 
-  const fit = SPRITE_FIT[currentItem] || SPRITE_FIT.tee;
-  const w = shoulderW * val("scale");
-  const h = w * (currentItem === "hoodie" ? 1.18 : 1.02);
-  const yShift = canvas.height * (val("offset") * 0.35) + h * fit.y;
+  const fit = SPRITE_FIT[currentItem] || SPRITE_FIT.tee; // Геометрія активного спрайта
+  const w = shoulderW * val("scale"); // Ширина одягу з урахуванням масштабу
+  const h = w * (currentItem === "hoodie" ? 1.18 : 1.02); // Висота одягу
+  const yShift = canvas.height * (val("offset") * 0.85) + h * fit.y; // Збільшений хід вертикального зсуву
   const color = document.getElementById("color").value;
 
   ctx.save();
