@@ -1,0 +1,81 @@
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #f4f6f9;
+  margin: 0;
+  padding: 24px 16px;
+  display: flex;
+  justify-content: center;
+}
+.app {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+  max-width: 900px;
+  width: 100%;
+  padding: 24px;
+}
+h1 { margin: 0 0 16px; font-size: 1.4rem; color: #111827; }
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+  align-items: center;
+}
+button, .file-btn {
+  border: none;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: #2563eb;
+  color: #fff;
+}
+button.secondary { background: #e5e7eb; color: #111827; }
+button.active { background: #1d4ed8; outline: 2px solid #93c5fd; }
+.file-btn { position: relative; overflow: hidden; background: #0f766e; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+  background: #f9fafb;
+  padding: 12px;
+  border-radius: 10px;
+  align-items: center;
+}
+.sliders label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  color: #374151;
+  gap: 4px;
+}
+.sliders label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.stage {
+  position: relative;
+  width: 100%;
+  max-height: 540px;
+  background: #111827;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  touch-action: none;
+}
+canvas {
+  max-width: 100%;
+  max-height: 540px;
+  display: block;
+  cursor: grab;
+}
+canvas.dragging { cursor: grabbing; }
+.status { margin-top: 12px; font-size: 0.9rem; color: #4b5563; }
