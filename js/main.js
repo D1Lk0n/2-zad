@@ -172,6 +172,21 @@ function smoothPoint(prev, next, alpha = 0.35) {
   };
 }
 
+function getFittedMediaRect(mediaW, mediaH) {
+  if (!mediaW || !mediaH) {
+    return { x: 0, y: 0, w: canvas.width, h: canvas.height };
+  }
+  const scale = Math.min(canvas.width / mediaW, canvas.height / mediaH);
+  const w = mediaW * scale;
+  const h = mediaH * scale;
+  return {
+    x: (canvas.width - w) / 2,
+    y: (canvas.height - h) / 2,
+    w,
+    h
+  };
+}
+
 function drawTintedSprite(sprite, x, y, w, h, color) {
   const targetW = Math.max(1, Math.round(w));
   const targetH = Math.max(1, Math.round(h));
@@ -224,7 +239,7 @@ function drawVectorGarment(w, h, color) {
   ctx.stroke();
 }
 
-function drawGarment(landmarks) {
+function drawGarment(landmarks, mediaRect) {
   let cx = canvas.width * 0.5;
   let cy = canvas.height * 0.52;
   let shoulderWidth = canvas.width * 0.34;
@@ -235,10 +250,10 @@ function drawGarment(landmarks) {
   const visOk = ls && rs && (ls.visibility ?? 1) > 0.45 && (rs.visibility ?? 1) > 0.45;
 
   if (visOk) {
-    const lxRaw = (cameraActive ? 1 - ls.x : ls.x) * canvas.width;
-    const lyRaw = ls.y * canvas.height;
-    const rxRaw = (cameraActive ? 1 - rs.x : rs.x) * canvas.width;
-    const ryRaw = rs.y * canvas.height;
+    const lxRaw = mediaRect.x + (cameraActive ? 1 - ls.x : ls.x) * mediaRect.w;
+    const lyRaw = mediaRect.y + ls.y * mediaRect.h;
+    const rxRaw = mediaRect.x + (cameraActive ? 1 - rs.x : rs.x) * mediaRect.w;
+    const ryRaw = mediaRect.y + rs.y * mediaRect.h;
 
     smoothLeft = smoothPoint(smoothLeft, { x: lxRaw, y: lyRaw });
     smoothRight = smoothPoint(smoothRight, { x: rxRaw, y: ryRaw });
@@ -247,7 +262,7 @@ function drawGarment(landmarks) {
     const dy = smoothRight.y - smoothLeft.y;
     const dist = Math.hypot(dx, dy);
 
-    if (dist > canvas.width * 0.08 && dist < canvas.width * 0.9) {
+    if (dist > mediaRect.w * 0.08 && dist < mediaRect.w * 0.95) {
       cx = (smoothLeft.x + smoothRight.x) / 2;
       cy = (smoothLeft.y + smoothRight.y) / 2;
       shoulderWidth = dist;
@@ -270,8 +285,8 @@ function drawGarment(landmarks) {
 
   const scale = getScale();
   const w = shoulderWidth * scale;
-  const h = w * (currentItem === "hoodie" ? 1.15 : 0.95);
-  const yShift = canvas.height * (getOffset() * 0.45);
+  const h = w * (currentItem === "hoodie" ? 1.25 : 1.05);
+  const yShift = canvas.height * (getOffset() * 0.45) - h * 0.22;
   const totalAngle = autoAngle + getRotationRad();
   const color = getColor();
 
@@ -282,9 +297,9 @@ function drawGarment(landmarks) {
 
   const sprite = loadedSprites[currentItem];
   if (sprite) {
-    const drawW = w * 1.32;
-    const drawH = h * 1.08;
-    drawTintedSprite(sprite, -drawW / 2, -h * 0.08, drawW, drawH, color);
+    const drawW = w * 1.65;
+    const drawH = h * 1.25;
+    drawTintedSprite(sprite, -drawW / 2, 0, drawW, drawH, color);
   } else {
     ctx.globalAlpha = 0.62;
     drawVectorGarment(w, h, color);
@@ -302,20 +317,24 @@ function renderFrame() {
   ctx.scale(zoom, zoom);
   ctx.translate(-canvas.width / 2, -canvas.height / 2);
 
+  ctx.fillStyle = "#1f2937";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  let mediaRect = { x: 0, y: 0, w: canvas.width, h: canvas.height };
+
   if (cameraActive && video.readyState >= 2) {
+    mediaRect = getFittedMediaRect(video.videoWidth, video.videoHeight);
     ctx.save();
-    ctx.translate(canvas.width, 0);
+    ctx.translate(mediaRect.x + mediaRect.w, mediaRect.y);
     ctx.scale(-1, 1);
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, 0, 0, mediaRect.w, mediaRect.h);
     ctx.restore();
   } else if (sourceImg) {
-    ctx.drawImage(sourceImg, 0, 0, canvas.width, canvas.height);
-  } else {
-    ctx.fillStyle = "#1f2937";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    mediaRect = getFittedMediaRect(sourceImg.naturalWidth || sourceImg.width, sourceImg.naturalHeight || sourceImg.height);
+    ctx.drawImage(sourceImg, mediaRect.x, mediaRect.y, mediaRect.w, mediaRect.h);
   }
 
-  drawGarment(lastLandmarks);
+  drawGarment(lastLandmarks, mediaRect);
   ctx.restore();
 }
 
