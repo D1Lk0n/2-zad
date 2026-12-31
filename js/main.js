@@ -15,10 +15,10 @@ const SPRITES = { // Шляхи до PNG-спрайтів одягу
 };
 const sprites = {}; // Кеш завантажених зображень
 
-const SPRITE_FIT = { // Коефіцієнти ширини, висоти та вертикального якоря під кожну річ
-  tee: { w: 1.65, h: 1.18, y: -0.14 },
+const SPRITE_FIT = { // Худі лишаємо як є, футболку та жилет піднімаємо ближче до плечей
+  tee:    { w: 1.68, h: 1.22, y: -0.52 },
   hoodie: { w: 1.85, h: 1.32, y: -0.18 },
-  vest: { w: 1.58, h: 1.15, y: -0.12 }
+  vest:   { w: 1.62, h: 1.20, y: -0.56 }
 };
 
 let currentItem = "tee"; // Активний елемент одягу
@@ -258,7 +258,7 @@ function drawGarment(landmarks, rect) { // Позиціонує та малює 
   ctx.save();
   ctx.translate(cx, cy + yShift);
   ctx.rotate(autoAngle + (val("rotation") * Math.PI) / 180);
-  ctx.globalAlpha = 0.62;
+  ctx.globalAlpha = currentItem === "hoodie" ? 0.62 : 0.78; // Трохи чіткіше для футболки та жилета
 
   const sprite = sprites[currentItem];
   if (sprite) {
