@@ -1,60 +1,60 @@
-<!DOCTYPE html>
-<html lang="uk">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Віртуальна примірочна — MediaPipe Pose</title>
-  <link rel="stylesheet" href="./css/styles.css" />
+<!DOCTYPE html> <!-- Оголошення типу документа HTML5 -->
+<html lang="uk"> <!-- Кореневий елемент, мова інтерфейсу — українська -->
+<head> <!-- Службова секція метаданих та підключень -->
+  <meta charset="UTF-8" /> <!-- Кодування символів UTF-8 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <!-- Адаптивне масштабування для мобільних екранів -->
+  <title>Віртуальна примірочна — MediaPipe Pose</title> <!-- Заголовок вкладки браузера -->
+  <link rel="stylesheet" href="./css/styles.css" /> <!-- Підключення таблиці стилів -->
 </head>
-<body>
-  <div class="app">
-    <h1>Віртуальна примірочна (Варіант 16)</h1>
+<body> <!-- Видима частина сторінки -->
+  <div class="app"> <!-- Головна картка застосунку -->
+    <h1>Віртуальна примірочна (Варіант 16)</h1> <!-- Заголовок сторінки -->
 
-    <div class="controls">
-      <label class="file-btn">
+    <div class="controls"> <!-- Панель кнопок керування -->
+      <label class="file-btn"> <!-- Кнопка завантаження статичного фото -->
         Завантажити фото
-        <input type="file" id="file-input" accept="image/*" />
+        <input type="file" id="file-input" accept="image/*" /> <!-- Прихований вибір файлу зображення -->
       </label>
-      <button type="button" id="cam-btn" class="secondary">Увімкнути камеру</button>
-      <button type="button" data-item="tee" class="item-btn active">Футболка</button>
-      <button type="button" data-item="hoodie" class="item-btn secondary">Худі</button>
-      <button type="button" data-item="vest" class="item-btn secondary">Жилет</button>
-      <button type="button" id="reset-btn" class="secondary">Скинути</button>
+      <button type="button" id="cam-btn" class="secondary">Увімкнути камеру</button> <!-- Перемикач веб-камери -->
+      <button type="button" data-item="tee" class="item-btn active">Футболка</button> <!-- Вибір спрайта футболки -->
+      <button type="button" data-item="hoodie" class="item-btn secondary">Худі</button> <!-- Вибір спрайта худі -->
+      <button type="button" data-item="vest" class="item-btn secondary">Жилет</button> <!-- Вибір спрайта жилета -->
+      <button type="button" id="reset-btn" class="secondary">Скинути</button> <!-- Скидання параметрів примірки -->
     </div>
 
-    <div class="sliders">
-      <label>Масштаб одягу: <span id="v-scale">1.20</span>
-        <input type="range" id="scale" min="0.50" max="3.00" step="0.05" value="1.20" />
+    <div class="sliders"> <!-- Панель повзунків, кольору та прапорців -->
+      <label>Масштаб одягу: <span id="v-scale">1.15</span> <!-- Поточне значення масштабу -->
+        <input type="range" id="scale" min="0.50" max="3.00" step="0.05" value="1.15" /> <!-- Повзунок масштабу -->
       </label>
-      <label>Зсув по вертикалі: <span id="v-offset">0.06</span>
-        <input type="range" id="offset" min="-0.50" max="0.60" step="0.02" value="0.06" />
+      <label>Зсув по вертикалі: <span id="v-offset">0.22</span> <!-- Поточне значення вертикального зсуву -->
+        <input type="range" id="offset" min="-0.50" max="0.60" step="0.02" value="0.22" /> <!-- Повзунок зсуву -->
       </label>
-      <label>Поворот одягу: <span id="v-rotation">0°</span>
-        <input type="range" id="rotation" min="-180" max="180" step="1" value="0" />
+      <label>Поворот одягу: <span id="v-rotation">0°</span> <!-- Поточний кут повороту -->
+        <input type="range" id="rotation" min="-180" max="180" step="1" value="0" /> <!-- Повзунок повороту -->
       </label>
-      <label>Зум фото: <span id="v-zoom">1.00x</span>
-        <input type="range" id="zoom" min="1.00" max="3.50" step="0.05" value="1.00" />
+      <label>Зум фото: <span id="v-zoom">1.00x</span> <!-- Поточний масштаб сцени -->
+        <input type="range" id="zoom" min="1.00" max="3.50" step="0.05" value="1.00" /> <!-- Повзунок зуму -->
       </label>
-      <label>Колір одягу:
-        <input type="color" id="color" value="#2563eb" />
+      <label>Колір одягу: <!-- Вибір кольору тонування -->
+        <input type="color" id="color" value="#2563eb" /> <!-- Палітра кольорів -->
       </label>
-      <label class="check">
-        <input type="checkbox" id="auto-tilt" />
+      <label class="check"> <!-- Прапорець автоматичного нахилу -->
+        <input type="checkbox" id="auto-tilt" checked /> <!-- Увімкнено за замовчуванням -->
         Автонахил по плечах
       </label>
-      <label class="check">
-        <input type="checkbox" id="show-points" />
+      <label class="check"> <!-- Прапорець відображення маркерів плечей -->
+        <input type="checkbox" id="show-points" /> <!-- Вимкнено за замовчуванням -->
         Точки плечей
       </label>
     </div>
 
-    <div class="stage">
-      <canvas id="canvas" width="640" height="480"></canvas>
+    <div class="stage"> <!-- Контейнер полотна рендерингу -->
+      <canvas id="canvas" width="640" height="480"></canvas> <!-- Полотно для фото/відео та одягу -->
     </div>
-    <video id="video" playsinline muted hidden></video>
-    <div id="status" class="status">Завантажте фото або увімкніть камеру для примірки.</div>
+    <video id="video" playsinline muted hidden></video> <!-- Прихований відеопотік для MediaPipe Video -->
+    <div id="status" class="status">Завантажте фото або увімкніть камеру для примірки.</div> <!-- Рядок статусу -->
   </div>
 
-  <script type="module" src="./js/main.js"></script>
+  <script type="module" src="./js/main.js"></script> <!-- Підключення ES-модуля логіки -->
 </body>
 </html>
